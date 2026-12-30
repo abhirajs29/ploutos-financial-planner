@@ -1,0 +1,35 @@
+[project]
+name = "ploutos"
+version = "0.1.0"
+description = "Personal finance tracker built on the Plaid API"
+requires-python = ">=3.14"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.12.2,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+# Tests live in tests/. "strict" turns a typo in these settings, or a marker
+# nobody registered, into an error instead of something silently ignored.
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["-ra", "--import-mode=importlib"]
+strict = true
+
+# E, W: style. F: real mistakes, such as a name that is never used.
+# I: import order. B: likely bugs. UP: outdated syntax.
+# SIM: code that can be simpler. RUF: ruff's own checks.
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+
+# Strict means every function must say what types it takes and returns.
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"

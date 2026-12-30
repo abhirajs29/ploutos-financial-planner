@@ -6,16 +6,25 @@ result in plain words. The work itself lives in the other modules, so the HTTP
 API can call the same functions.
 """
 
+import subprocess
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Annotated
 
 import typer
 from keyring.errors import KeyringError
 from pydantic import ValidationError
 
-from ploutos.config import Settings
-from ploutos.keychain import SERVICE, AppSecret, has_secret, set_secret
+from ploutos.config import PROJECT_ROOT, Settings
+from ploutos.keychain import (
+    SERVICE,
+    AppSecret,
+    SecretNotFoundError,
+    get_secret,
+    has_secret,
+    set_secret,
+)
+from ploutos.leaks import files_to_scan, find_leaks
 from ploutos.log import setup_logging
 
 # Exit codes, the number a command hands back to the shell when it ends.
@@ -115,3 +124,37 @@ def secrets_check() -> None:
             typer.echo(f"Store it with: uv run ploutos secrets set {name}")
         raise typer.Exit(code=FAILED)
     typer.echo(f"Everything {environment} needs is stored.")
+
+
+@secrets_app.command("scan")
+def secrets_scan() -> None:
+    """Check that no stored secret has ended up in a file git could commit."""
+    stored: dict[str, str] = {}
+    with plain_keychain_errors():
+        for secret in AppSecret:
+            with suppress(SecretNotFoundError):
+                stored[secret.value] = get_secret(secret.value)
+    if not stored:
+        typer.echo("No secrets are stored yet, so there is nothing to look for.")
+        return
+
+    try:
+        files = files_to_scan(PROJECT_ROOT)
+        leaks = find_leaks(files, stored)
+    except (OSError, subprocess.CalledProcessError) as error:
+        typer.echo(f"The project's files could not be read: {error}", err=True)
+        raise typer.Exit(code=FAILED) from None
+
+    typer.echo(f"Looked for: {', '.join(stored)}")
+    typer.echo(f"Files checked: {len(files)}")
+    if not leaks:
+        typer.echo("No stored secret appears in any of them.")
+        return
+
+    for leak in leaks:
+        where = leak.path.relative_to(PROJECT_ROOT)
+        typer.echo(f"FOUND {leak.secret_name} in {where}, line {leak.line}")
+    typer.echo("")
+    typer.echo("Delete it from the file. If that file was ever committed, pushed")
+    typer.echo("or shared, also rotate the key in the Plaid Dashboard.")
+    raise typer.Exit(code=FAILED)

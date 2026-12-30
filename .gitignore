@@ -1,0 +1,39 @@
+# Real financial data. Never commit these.
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Secrets and local settings. Keys live in the macOS Keychain, not in files.
+.env
+.env.*
+!.env.example
+
+# Backups
+backups/
+*.gpg
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs
+logs/
+*.log
+
+# macOS, editors and local tool settings
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json

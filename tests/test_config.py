@@ -8,12 +8,6 @@ from pydantic import ValidationError
 from ploutos.config import PROJECT_ROOT, Environment, Settings
 
 
-@pytest.fixture(autouse=True)
-def no_ploutos_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Hide your own PLOUTOS_ENV, so each test sees only what it sets."""
-    monkeypatch.delenv("PLOUTOS_ENV", raising=False)
-
-
 def load(env_file: Path | None = None) -> Settings:
     """Build settings from the given .env file, never from the real one."""
     # _env_file is a real pydantic-settings option, but pyright cannot see it:

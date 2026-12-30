@@ -1,0 +1,117 @@
+"""The ploutos command.
+
+This file translates between the terminal and the rest of the package. It
+reads what you typed, calls the function that does the work, and prints the
+result in plain words. The work itself lives in the other modules, so the HTTP
+API can call the same functions.
+"""
+
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import Annotated
+
+import typer
+from keyring.errors import KeyringError
+from pydantic import ValidationError
+
+from ploutos.config import Settings
+from ploutos.keychain import SERVICE, AppSecret, has_secret, set_secret
+from ploutos.log import setup_logging
+
+# Exit codes, the number a command hands back to the shell when it ends.
+OK = 0
+FAILED = 1  # the command ran, and the answer is "no" or "that did not work"
+BAD_INPUT = 2  # the command could not run: a wrong argument or a bad setting
+
+# show_locals stays off. An error report that listed local variables would
+# print a secret that had just been typed in.
+app = typer.Typer(
+    no_args_is_help=True,
+    add_completion=False,
+    pretty_exceptions_show_locals=False,
+)
+secrets_app = typer.Typer(
+    help="Store and check the keys kept in the macOS Keychain.",
+    no_args_is_help=True,
+)
+app.add_typer(secrets_app, name="secrets")
+
+
+@app.callback()
+def main() -> None:
+    """Ploutos: a personal finance tracker built on the Plaid API."""
+    setup_logging()
+
+
+def load_settings() -> Settings:
+    """Read the settings, or stop with one plain line for each problem."""
+    try:
+        return Settings()
+    except ValidationError as error:
+        for problem in error.errors():
+            name = str(problem["loc"][0]).upper()
+            if problem["type"] == "extra_forbidden":
+                line = f"{name} is not a setting ploutos knows. Check .env."
+            else:
+                line = f"PLOUTOS_{name}: {problem['msg']} (got {problem['input']!r})."
+            typer.echo(f"Settings problem: {line}", err=True)
+        raise typer.Exit(code=BAD_INPUT) from None
+
+
+@contextmanager
+def plain_keychain_errors() -> Generator[None]:
+    """Turn a Keychain failure into one plain line instead of a traceback."""
+    try:
+        yield
+    except KeyringError as error:
+        typer.echo(f"The Keychain could not be used: {error}", err=True)
+        raise typer.Exit(code=FAILED) from None
+
+
+@secrets_app.command("set")
+def secrets_set(
+    name: Annotated[AppSecret, typer.Argument(help="Which secret to store.")],
+) -> None:
+    """Store one secret. You are asked for it, and what you type stays hidden."""
+    value: str = typer.prompt(f"Value for {name.value} (hidden)", hide_input=True)
+    with plain_keychain_errors():
+        try:
+            set_secret(name.value, value)
+        except ValueError:
+            typer.echo("That value was empty. Nothing was stored.", err=True)
+            raise typer.Exit(code=FAILED) from None
+    # The length is a safe way to confirm the paste: it shows that the whole
+    # value arrived without showing any of it.
+    length = len(value.strip())
+    typer.echo(f"Stored {name.value} in the Keychain ({length} characters).")
+
+
+@secrets_app.command("check")
+def secrets_check() -> None:
+    """Report which secrets are stored. Their values are never shown."""
+    settings = load_settings()
+    environment = settings.env.value
+    needed = {AppSecret.PLAID_CLIENT_ID.value, settings.plaid_secret_name}
+    width = max(len(secret.value) for secret in AppSecret)
+
+    typer.echo(f"Environment: {environment}")
+    typer.echo(f'Keychain entries under "{SERVICE}":')
+    missing: list[str] = []
+    with plain_keychain_errors():
+        for secret in AppSecret:
+            name = secret.value
+            if has_secret(name):
+                status = "present"
+            elif name in needed:
+                status = "MISSING"
+                missing.append(name)
+            else:
+                status = f"missing, not needed in {environment}"
+            typer.echo(f"  {name:<{width}}  {status}")
+
+    typer.echo("")
+    if missing:
+        for name in missing:
+            typer.echo(f"Store it with: uv run ploutos secrets set {name}")
+        raise typer.Exit(code=FAILED)
+    typer.echo(f"Everything {environment} needs is stored.")

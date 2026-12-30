@@ -9,9 +9,19 @@ Every entry is filed under one service name, which makes them easy to find in
 the Keychain Access app.
 """
 
+from enum import StrEnum
+
 import keyring
 
 SERVICE = "ploutos"
+
+
+class AppSecret(StrEnum):
+    """The secrets that identify this app to Plaid. You store these by hand."""
+
+    PLAID_CLIENT_ID = "plaid_client_id"
+    PLAID_SECRET_SANDBOX = "plaid_secret_sandbox"
+    PLAID_SECRET_PRODUCTION = "plaid_secret_production"
 
 
 class SecretNotFoundError(LookupError):

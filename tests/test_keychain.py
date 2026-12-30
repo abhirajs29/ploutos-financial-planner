@@ -4,13 +4,22 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 
+from ploutos.config import Environment, Settings
 from ploutos.keychain import (
     SERVICE,
+    AppSecret,
     SecretNotFoundError,
     get_secret,
     has_secret,
     set_secret,
 )
+
+
+@pytest.mark.parametrize("env", list(Environment))
+def test_every_environment_reads_a_secret_the_keychain_knows(
+    env: Environment,
+) -> None:
+    assert Settings(env=env).plaid_secret_name in set(AppSecret)
 
 
 def test_tests_never_reach_the_real_keychain() -> None:

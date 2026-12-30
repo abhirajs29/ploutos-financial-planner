@@ -1,7 +1,6 @@
 """Tests for log setup and token redaction."""
 
 import logging
-from collections.abc import Iterator
 
 import pytest
 
@@ -17,16 +16,6 @@ def fake_token(kind: str = "access", env: str = "sandbox") -> str:
     where a secret scanner could mistake it for a real one.
     """
     return f"{kind}-{env}-{FAKE_ID}"
-
-
-@pytest.fixture
-def root_logger_restored() -> Iterator[None]:
-    """Put the root logger back as it was, since setup_logging() changes it."""
-    root = logging.getLogger()
-    handlers, level = root.handlers[:], root.level
-    yield
-    root.handlers[:] = handlers
-    root.setLevel(level)
 
 
 @pytest.mark.parametrize("kind", ["access", "public", "link"])
@@ -57,7 +46,6 @@ def test_redact_leaves_ordinary_text_alone() -> None:
     assert redact(line) == line
 
 
-@pytest.mark.usefixtures("root_logger_restored")
 def test_log_line_holding_a_token_comes_out_redacted(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -70,7 +58,6 @@ def test_log_line_holding_a_token_comes_out_redacted(
     assert fake_token() not in written
 
 
-@pytest.mark.usefixtures("root_logger_restored")
 def test_token_inside_an_error_is_redacted(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -86,7 +73,6 @@ def test_token_inside_an_error_is_redacted(
     assert fake_token() not in written
 
 
-@pytest.mark.usefixtures("root_logger_restored")
 def test_setting_up_twice_does_not_print_each_line_twice(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

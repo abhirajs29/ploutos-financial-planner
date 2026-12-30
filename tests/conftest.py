@@ -1,10 +1,18 @@
-"""Setup shared by every test. pytest loads this file on its own."""
+"""Setup shared by every test. pytest loads this file on its own.
 
+Each fixture here is autouse: it applies to every test without being asked
+for. Together they keep the tests away from your real Keychain, your real
+settings and the logging setup of whichever test ran before.
+"""
+
+import logging
 from collections.abc import Iterator
 
 import keyring
 import pytest
 from keyring.backend import KeyringBackend
+
+from ploutos.config import Settings
 
 
 class MemoryKeyring(KeyringBackend):
@@ -23,13 +31,26 @@ class MemoryKeyring(KeyringBackend):
 
 @pytest.fixture(autouse=True)
 def fake_keychain() -> Iterator[KeyringBackend]:
-    """Swap the real Keychain for a fake one during every test.
-
-    autouse means no test has to ask for this, so no test can reach your real
-    Keychain by forgetting to.
-    """
+    """Swap the real Keychain for a fake one during every test."""
     real = keyring.get_keyring()
     fake = MemoryKeyring()
     keyring.set_keyring(fake)
     yield fake
     keyring.set_keyring(real)
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hide your own PLOUTOS_ENV and .env file, so tests start from defaults."""
+    monkeypatch.delenv("PLOUTOS_ENV", raising=False)
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+
+
+@pytest.fixture(autouse=True)
+def root_logger_restored() -> Iterator[None]:
+    """Put the root logger back as it was, since setup_logging() changes it."""
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    yield
+    root.handlers[:] = handlers
+    root.setLevel(level)

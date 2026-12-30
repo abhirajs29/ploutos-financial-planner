@@ -12,9 +12,11 @@ from contextlib import contextmanager, suppress
 from typing import Annotated
 
 import typer
+import uvicorn
 from keyring.errors import KeyringError
 from pydantic import ValidationError
 
+from ploutos.api.app import create_app
 from ploutos.config import PROJECT_ROOT, Settings
 from ploutos.keychain import (
     SERVICE,
@@ -31,6 +33,14 @@ from ploutos.log import setup_logging
 OK = 0
 FAILED = 1  # the command ran, and the answer is "no" or "that did not work"
 BAD_INPUT = 2  # the command could not run: a wrong argument or a bad setting
+
+# 127.0.0.1 is the address a computer uses to talk to itself. A server that
+# listens there cannot be reached by anything else on the Wi-Fi.
+LOCAL_ONLY = "127.0.0.1"
+
+# Chosen to stay clear of 8000, 3000 and 3001, which other dev servers on this
+# Mac tend to use.
+DEFAULT_PORT = 6900
 
 # show_locals stays off. An error report that listed local variables would
 # print a secret that had just been typed in.
@@ -75,6 +85,17 @@ def plain_keychain_errors() -> Generator[None]:
     except KeyringError as error:
         typer.echo(f"The Keychain could not be used: {error}", err=True)
         raise typer.Exit(code=FAILED) from None
+
+
+@app.command()
+def serve(
+    port: Annotated[int, typer.Option(help="The port to listen on.")] = DEFAULT_PORT,
+) -> None:
+    """Start the API. Only this Mac can reach it."""
+    settings = load_settings()
+    # log_config=None stops the server installing its own log output, so its
+    # lines pass through ours and are redacted like every other line.
+    uvicorn.run(create_app(settings), host=LOCAL_ONLY, port=port, log_config=None)
 
 
 @secrets_app.command("set")

@@ -33,9 +33,9 @@ A commit that fits two types is usually two commits.
 
 ## Scope
 
-The scope is the module or folder under `src/ploutos/` that the commit changes:
-`config`, `logging`, `secrets`, `cli`, `api`, `db`, `repo`, `plaid`, `services`.
-Leave the scope out when the change spans the project.
+The scope is the module or folder under `src/ploutos/` that the commit changes,
+such as `config`, `log` or `db`. Leave the scope out when the change spans the
+project.
 
 ## Description
 
@@ -55,7 +55,7 @@ Leave the scope out when the change spans the project.
 ```text
 build: create the ploutos package with uv
 feat(config): add settings and the environment switch
-feat(logging): redact Plaid tokens in log lines
+feat(log): redact Plaid tokens in log lines
 fix(db): reject an account that points at a missing item
 docs: add README and learning journal
 ```

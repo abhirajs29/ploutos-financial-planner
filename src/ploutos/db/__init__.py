@@ -1,1 +1,1 @@
-"""The database: opening it and, from the next step, building its tables."""
+"""The database: opening it and building its tables."""
